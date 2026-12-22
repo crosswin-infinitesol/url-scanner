@@ -1,10 +1,8 @@
-const STORAGE_URL_KEY = "ipo_gmp_api_url";
-const STORAGE_THEME_KEY = "ipo_gmp_theme";
-const STORAGE_VIEW_KEY = "ipo_gmp_view";
-
 const state = {
   items: [],
   hasLoadedOnce: false,
+  apiUrl: "",
+  allotmentBaseUrl: "",
   category: "ALL",
   status: "ALL",
   search: "",
@@ -58,13 +56,6 @@ const els = {
   cntCatAll: null,
   cntCatIpo: null,
   cntCatSme: null,
-  detailModal: document.getElementById("detailModal"),
-  closeModalBtn: document.getElementById("closeModalBtn"),
-  modalBadges: document.getElementById("modalBadges"),
-  modalCompanyName: document.getElementById("modalCompanyName"),
-  modalBody: document.getElementById("modalBody"),
-  modalAllotmentLink: document.getElementById("modalAllotmentLink"),
-  modalDoneBtn: document.getElementById("modalDoneBtn"),
 };
 
 const SCANNER_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`;
@@ -159,7 +150,6 @@ function setModeUI(isLoaded) {
     els.statPositiveLabel.textContent = "Positive GMP Count";
     els.searchInput.placeholder = "Search company name...";
     els.searchInput.setAttribute("aria-label", "Search company name");
-    els.modalAllotmentLink.textContent = "Check Allotment ↗";
     els.footerText.textContent =
       "Data fetched directly in-browser from the URL you provide. Est. GMP (₹) is derived from Issue Price × GMP %; Peak GMP reflects the API's recorded high. For informational tracking only — verify details before investing.";
     if (!els.categoryFilter.children.length) {
@@ -175,7 +165,6 @@ function setModeUI(isLoaded) {
     els.fetchBtn.querySelector(".btn-text").textContent = state.loading ? "Scanning..." : "Scan URL";
     els.searchInput.placeholder = "Search...";
     els.searchInput.setAttribute("aria-label", "Search");
-    els.modalAllotmentLink.textContent = "Open Link ↗";
     els.footerText.textContent =
       "Enter a valid URL above to scan and inspect responses directly in your browser.";
     els.categoryFilter.textContent = "";
@@ -188,46 +177,6 @@ function setModeUI(isLoaded) {
     els.cntCatIpo = null;
     els.cntCatSme = null;
   }
-}
-
-const domParser = new DOMParser();
-
-function decodeText(htmlOrText) {
-  if (htmlOrText == null) return "";
-  const doc = domParser.parseFromString(String(htmlOrText), "text/html");
-  return (doc.body.textContent || "").trim();
-}
-
-function parseNumber(value) {
-  if (value == null) return null;
-  const cleaned = String(value).replace(/,/g, "").trim();
-  if (!cleaned || cleaned === "-" || cleaned === "--" || cleaned === "TBA") return null;
-  // Handle price bands like "100-105" by taking upper band
-  const rangeMatch = cleaned.match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
-  if (rangeMatch) return parseFloat(rangeMatch[2]);
-  const numMatch = cleaned.match(/-?\d+(?:\.\d+)?/);
-  return numMatch ? parseFloat(numMatch[0]) : null;
-}
-
-function formatINR(num, decimals = 0) {
-  if (num == null || Number.isNaN(num)) return "—";
-  const isWhole = Math.abs(num - Math.round(num)) < 0.005;
-  const fractionDigits = decimals > 0 && !isWhole ? decimals : 0;
-  return (
-    "₹" +
-    num.toLocaleString("en-IN", {
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
-    })
-  );
-}
-
-function formatGmpAmount(num) {
-  if (num == null || Number.isNaN(num)) return "—";
-  const rounded = Math.round(num * 100) / 100;
-  const isWhole = Math.abs(rounded - Math.round(rounded)) < 0.05;
-  if (isWhole) return formatINR(Math.round(rounded), 0);
-  return formatINR(rounded, 2);
 }
 
 function parseNameHtml(nameHtml, fallbackName) {
@@ -305,7 +254,6 @@ function normalizeRow(row, index) {
   const subNum = parseNumber(row.Sub);
   const pe = decodeText(row["~P/E"]);
 
-  // Current estimated GMP (₹) derived from Price × GMP %
   const estGmpRs = price != null && gmpPct != null ? (price * gmpPct) / 100 : null;
   const estListingPrice = price != null && estGmpRs != null ? price + estGmpRs : null;
   const minInvestment = price != null && lot != null ? price * lot : null;
@@ -319,9 +267,10 @@ function normalizeRow(row, index) {
 
   return {
     id: row["~id"] || index,
+    rawId: row["~id"] ?? null,
     order: Number(row["~Display_Order"] ?? row["~orderby1"] ?? 0),
     name: parsedName.companyName,
-    category, // "IPO" (Mainline) or "SME"
+    category,
     exchangeLabel: parsedName.exchangeLabel || (category === "SME" ? "SME" : "Mainline"),
     statusInfo,
     price,
@@ -350,46 +299,12 @@ function normalizeRow(row, index) {
   };
 }
 
-function getGmpTone(gmpPct, estGmpRs) {
-  if (gmpPct == null && estGmpRs == null) return "flat";
-  const pct = gmpPct ?? 0;
-  const rs = estGmpRs ?? 0;
-  if (pct < 0 || rs < 0) return "neg";
-  if (pct >= 20) return "hot";
-  if (pct > 0 || rs > 0) return "pos";
-  return "flat";
+function getDetailHref(item) {
+  return `details.html?id=${encodeURIComponent(String(item.id))}`;
 }
 
-function createEl(tag, className, text) {
-  const el = document.createElement(tag);
-  if (className) el.className = className;
-  if (text !== undefined && text !== null) el.textContent = text;
-  return el;
-}
-
-function buildBadges(item) {
-  const wrap = createEl("div", "badge-row");
-
-  const catBadge = createEl(
-    "span",
-    `badge ${item.category === "SME" ? "badge-sme" : "badge-mainline"}`,
-    item.category === "SME" ? item.exchangeLabel : "Mainline"
-  );
-  wrap.appendChild(catBadge);
-
-  const stBadge = createEl("span", `badge ${item.statusInfo.cls}`, item.statusInfo.label);
-  wrap.appendChild(stBadge);
-
-  if (item.allotmentUrl) {
-    const allotLink = createEl("a", "badge badge-allotted", "Allotted ↗");
-    allotLink.href = item.allotmentUrl;
-    allotLink.target = "_blank";
-    allotLink.rel = "noopener noreferrer";
-    allotLink.addEventListener("click", (e) => e.stopPropagation());
-    wrap.appendChild(allotLink);
-  }
-
-  return wrap;
+function navigateToDetail(item) {
+  window.location.href = getDetailHref(item);
 }
 
 function getFilteredItems() {
@@ -470,9 +385,8 @@ function renderTable(rows) {
 
   for (const item of rows) {
     const tr = document.createElement("tr");
-    tr.addEventListener("click", () => openModal(item));
+    tr.addEventListener("click", () => navigateToDetail(item));
 
-    // Company
     const tdCompany = document.createElement("td");
     const compCell = createEl("div", "company-cell");
     compCell.appendChild(createEl("span", "company-title", item.name));
@@ -480,12 +394,9 @@ function renderTable(rows) {
     tdCompany.appendChild(compCell);
     tr.appendChild(tdCompany);
 
-    // Issue Price
-    const tdPrice = createEl("td", "num mono", formatINR(item.price));
-    tr.appendChild(tdPrice);
+    tr.appendChild(createEl("td", "num mono", formatINR(item.price)));
 
-    // Est. GMP
-    const tdGmp = createEl("td", "num");
+    const tdGmp = document.createElement("td", "num");
     const tone = getGmpTone(item.gmpPct, item.estGmpRs);
     const gmpBox = createEl("div", `gmp-box ${tone}`);
     gmpBox.appendChild(createEl("span", "gmp-main", formatGmpAmount(item.estGmpRs)));
@@ -499,16 +410,14 @@ function renderTable(rows) {
     tdGmp.appendChild(gmpBox);
     tr.appendChild(tdGmp);
 
-    // Est. Listing
-    const tdEstList = createEl("td", "num");
+    const tdEstList = document.createElement("td", "num");
     const listWrap = createEl("div", "sub-cell");
     listWrap.appendChild(createEl("span", "mono", formatINR(item.estListingPrice, 2)));
     listWrap.appendChild(createEl("span", "muted-small", `Upd: ${item.updatedOn}`));
     tdEstList.appendChild(listWrap);
     tr.appendChild(tdEstList);
 
-    // Profit / Lot
-    const tdProfit = createEl("td", "num");
+    const tdProfit = document.createElement("td", "num");
     const profWrap = createEl("div", "sub-cell");
     profWrap.appendChild(
       createEl(
@@ -523,43 +432,30 @@ function renderTable(rows) {
     tdProfit.appendChild(profWrap);
     tr.appendChild(tdProfit);
 
-    // Peak GMP
-    const tdMaxGmp = createEl("td", "num mono", item.maxGmp != null ? formatGmpAmount(item.maxGmp) : "—");
-    tr.appendChild(tdMaxGmp);
+    tr.appendChild(createEl("td", "num mono", item.maxGmp != null ? formatGmpAmount(item.maxGmp) : "—"));
+    tr.appendChild(createEl("td", "num mono", item.subText));
 
-    // Subscription
-    const tdSub = createEl("td", "num mono", item.subText);
-    tr.appendChild(tdSub);
-
-    // Size & Lot
-    const tdSize = createEl("td", "num");
+    const tdSize = document.createElement("td", "num");
     const sizeWrap = createEl("div", "sub-cell");
     sizeWrap.appendChild(createEl("span", "", item.ipoSize));
     sizeWrap.appendChild(createEl("span", "muted-small", item.lot != null ? `Lot: ${item.lot}` : "Lot: —"));
     tdSize.appendChild(sizeWrap);
     tr.appendChild(tdSize);
 
-    // Dates
-    const tdDates = createEl("td", "dates-cell");
+    const tdDates = document.createElement("td", "dates-cell");
     const dateWrap = createEl("div");
     dateWrap.appendChild(createEl("div", "", `${item.openDate} → ${item.closeDate}`));
     dateWrap.appendChild(createEl("div", "muted-small", `List: ${item.listingDate}`));
     tdDates.appendChild(dateWrap);
     tr.appendChild(tdDates);
 
-    // Rating
-    const tdRating = createEl("td", "rating-fire", item.ratingText);
-    tr.appendChild(tdRating);
+    tr.appendChild(createEl("td", "rating-fire", item.ratingText));
 
-    // Action
     const tdAction = document.createElement("td");
-    const btn = createEl("button", "btn btn-secondary detail-btn", "Details");
-    btn.type = "button";
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openModal(item);
-    });
-    tdAction.appendChild(btn);
+    const link = createEl("a", "btn btn-secondary detail-btn", "Details");
+    link.href = getDetailHref(item);
+    link.addEventListener("click", (e) => e.stopPropagation());
+    tdAction.appendChild(link);
     tr.appendChild(tdAction);
 
     frag.appendChild(tr);
@@ -574,7 +470,7 @@ function renderCards(rows) {
 
   for (const item of rows) {
     const card = createEl("article", "ipo-card card");
-    card.addEventListener("click", () => openModal(item));
+    card.addEventListener("click", () => navigateToDetail(item));
 
     const head = createEl("div", "ipo-card-head");
     const titleWrap = createEl("div");
@@ -587,30 +483,28 @@ function renderCards(rows) {
     }
     card.appendChild(head);
 
-    // GMP Hero
     const hero = createEl("div", "gmp-hero");
     const left = createEl("div", "gmp-hero-item");
     left.appendChild(createEl("span", "gmp-hero-label", "Est. GMP (% & ₹)"));
     const gmpStr = `${formatGmpAmount(item.estGmpRs)} (${
       item.gmpPct != null ? `${item.gmpPct >= 0 ? "+" : ""}${item.gmpPct.toFixed(2)}%` : "—"
     })`;
-    const leftVal = createEl("span", `gmp-hero-val ${item.gmpPct > 0 ? "accent-emerald" : ""}`, gmpStr);
-    left.appendChild(leftVal);
+    left.appendChild(createEl("span", `gmp-hero-val ${item.gmpPct > 0 ? "accent-emerald" : ""}`, gmpStr));
 
     const right = createEl("div", "gmp-hero-item");
     right.appendChild(createEl("span", "gmp-hero-label", "Est. Profit / Lot"));
-    const rightVal = createEl(
-      "span",
-      `gmp-hero-val ${item.estProfitLot > 0 ? "accent-emerald" : ""}`,
-      item.estProfitLot != null ? formatINR(Math.round(item.estProfitLot)) : "—"
+    right.appendChild(
+      createEl(
+        "span",
+        `gmp-hero-val ${item.estProfitLot > 0 ? "accent-emerald" : ""}`,
+        item.estProfitLot != null ? formatINR(Math.round(item.estProfitLot)) : "—"
+      )
     );
-    right.appendChild(rightVal);
 
     hero.appendChild(left);
     hero.appendChild(right);
     card.appendChild(hero);
 
-    // Meta Grid
     const meta = createEl("div", "card-meta-grid");
     const metaItems = [
       ["Price", formatINR(item.price)],
@@ -628,7 +522,6 @@ function renderCards(rows) {
     }
     card.appendChild(meta);
 
-    // Footer
     const foot = createEl("div", "ipo-card-foot");
     foot.appendChild(createEl("span", "", `${item.openDate} – ${item.closeDate} • List ${item.listingDate}`));
     foot.appendChild(createEl("span", "", `Upd ${item.updatedOn}`));
@@ -666,76 +559,6 @@ function render() {
     if (state.view === "table") renderTable(rows);
     else renderCards(rows);
   }
-}
-
-function openModal(item) {
-  els.modalBadges.textContent = "";
-  els.modalBadges.appendChild(buildBadges(item));
-  els.modalCompanyName.textContent = item.name;
-  els.modalBody.textContent = "";
-
-  // Top GMP Highlight Banner
-  const gmpBanner = createEl("div", "modal-gmp-banner");
-  const bannerStats = [
-    [
-      "Current Est. GMP",
-      `${formatGmpAmount(item.estGmpRs)} (${item.gmpPct != null ? `${item.gmpPct.toFixed(2)}%` : "—"})`,
-      item.gmpPct > 0 ? "accent-emerald" : "",
-    ],
-    ["Est. Listing Price", formatINR(item.estListingPrice, 2), ""],
-    [
-      "Est. Profit / 1 Lot",
-      item.estProfitLot != null ? formatINR(Math.round(item.estProfitLot)) : "—",
-      item.estProfitLot > 0 ? "accent-emerald" : "",
-    ],
-  ];
-  for (const [lbl, val, extraCls] of bannerStats) {
-    const box = createEl("div", "gmp-hero-item");
-    box.appendChild(createEl("span", "gmp-hero-label", lbl));
-    box.appendChild(createEl("span", `gmp-hero-val ${extraCls}`, val));
-    gmpBanner.appendChild(box);
-  }
-  els.modalBody.appendChild(gmpBanner);
-
-  // Details Grid
-  const grid = createEl("div", "modal-details-grid");
-  const detailRows = [
-    ["Category & Exchange", `${item.category === "SME" ? "SME" : "Mainline"} (${item.exchangeLabel})`],
-    ["Issue Price", formatINR(item.price)],
-    ["Peak Recorded GMP", formatGmpAmount(item.maxGmp)],
-    ["Lot Size & Min Investment", item.lot != null ? `${item.lot} shares (${formatINR(item.minInvestment)})` : "—"],
-    ["IPO Size", item.ipoSize],
-    ["Subscription", item.subText],
-    ["P/E Ratio", item.pe],
-    ["Anchor Investor", item.anchorText],
-    ["Open Date", item.openDate],
-    ["Close Date", item.closeDate],
-    ["Allotment (BoA) Date", item.boaDate],
-    ["Listing Date", item.listingDate],
-    ["Fire Rating", item.ratingText],
-    ["GMP Updated On", item.updatedOn],
-  ];
-
-  for (const [lbl, val] of detailRows) {
-    const box = createEl("div", "detail-box");
-    box.appendChild(createEl("span", "meta-label", lbl));
-    box.appendChild(createEl("span", "meta-val", val));
-    grid.appendChild(box);
-  }
-  els.modalBody.appendChild(grid);
-
-  if (item.allotmentUrl) {
-    els.modalAllotmentLink.href = item.allotmentUrl;
-    els.modalAllotmentLink.hidden = false;
-  } else {
-    els.modalAllotmentLink.hidden = true;
-  }
-
-  els.detailModal.hidden = false;
-}
-
-function closeModal() {
-  els.detailModal.hidden = true;
 }
 
 function showBanner(type, message) {
@@ -797,8 +620,20 @@ async function fetchIpoData(url) {
     }
 
     localStorage.setItem(STORAGE_URL_KEY, trimmed);
+    state.apiUrl = trimmed;
+    state.allotmentBaseUrl = deriveAllotmentBaseUrl(trimmed);
     state.items = rawRows.map((row, idx) => normalizeRow(row, idx));
     state.hasLoadedOnce = true;
+
+    localStorage.setItem(
+      STORAGE_ITEMS_KEY,
+      JSON.stringify({
+        apiUrl: state.apiUrl,
+        allotmentBaseUrl: state.allotmentBaseUrl,
+        items: state.items,
+      })
+    );
+
     setModeUI(true);
 
     if (payload.currentTime) {
@@ -822,17 +657,14 @@ async function fetchIpoData(url) {
   }
 }
 
-function applyTheme(theme) {
-  document.documentElement.setAttribute("data-theme", theme);
-  els.themeIcon.textContent = theme === "dark" ? "☀️" : "🌙";
-  localStorage.setItem(STORAGE_THEME_KEY, theme);
-}
-
 function clearAll() {
   localStorage.removeItem(STORAGE_URL_KEY);
+  localStorage.removeItem(STORAGE_ITEMS_KEY);
   els.apiUrlInput.value = "";
   state.items = [];
   state.hasLoadedOnce = false;
+  state.apiUrl = "";
+  state.allotmentBaseUrl = "";
   state.category = "ALL";
   state.status = "ALL";
   state.search = "";
@@ -847,8 +679,7 @@ function clearAll() {
 }
 
 function init() {
-  const savedTheme = localStorage.getItem(STORAGE_THEME_KEY) || "light";
-  applyTheme(savedTheme);
+  initThemeToggle(els.themeToggle, els.themeIcon);
 
   const savedUrl = localStorage.getItem(STORAGE_URL_KEY) || "";
   els.apiUrlInput.value = savedUrl;
@@ -859,11 +690,6 @@ function init() {
   });
 
   els.clearUrlBtn.addEventListener("click", clearAll);
-
-  els.themeToggle.addEventListener("click", () => {
-    const current = document.documentElement.getAttribute("data-theme") || "light";
-    applyTheme(current === "dark" ? "light" : "dark");
-  });
 
   els.categoryFilter.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-category]");
@@ -903,15 +729,6 @@ function init() {
     state.view = "cards";
     localStorage.setItem(STORAGE_VIEW_KEY, "cards");
     render();
-  });
-
-  els.closeModalBtn.addEventListener("click", closeModal);
-  els.modalDoneBtn.addEventListener("click", closeModal);
-  els.detailModal.addEventListener("click", (e) => {
-    if (e.target === els.detailModal) closeModal();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !els.detailModal.hidden) closeModal();
   });
 
   setModeUI(false);

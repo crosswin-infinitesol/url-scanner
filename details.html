@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Details — URL Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <a href="index.html" class="btn btn-secondary">← Back</a>
+        <div>
+          <h1 id="detailTitle">Item Details</h1>
+          <p id="detailSubtitle" class="subtitle">URL Scanner</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a id="detailActionLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Link ↗</a>
+        <button id="themeToggle" class="btn btn-ghost" type="button" title="Toggle dark/light mode" aria-label="Toggle dark or light theme">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="detailMain" class="detail-page-main">
+      <div id="detailBadgesWrap" class="card detail-hero-card" hidden>
+        <div id="detailBadges" class="badge-row"></div>
+        <div id="detailBanner" class="modal-gmp-banner"></div>
+      </div>
+
+      <div id="detailTabs" class="detail-tabs segmented" role="tablist" aria-label="Detail sections" hidden></div>
+
+      <div id="overviewTabPanel" class="detail-tab-panel">
+        <section id="detailGridCard" class="card detail-section-card" hidden>
+          <h2 class="section-heading" id="detailGridHeading">Overview</h2>
+          <div id="detailGrid" class="modal-details-grid"></div>
+        </section>
+
+        <section id="allotmentCard" class="card detail-section-card" hidden></section>
+      </div>
+
+      <div id="subscriptionTabPanel" class="detail-tab-panel" hidden>
+        <section id="subscriptionCard" class="card detail-section-card" hidden></section>
+      </div>
+
+      <div id="detailEmpty" class="empty-state card" hidden>
+        <p class="empty-title">No item selected</p>
+        <p class="empty-sub">Return to URL Scanner and scan a valid link first.</p>
+        <div class="empty-actions">
+          <a href="index.html" class="btn btn-primary">Go to URL Scanner</a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p id="detailFooter">Data loaded directly in-browser from the scanned endpoint.</p>
+    </footer>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="details.js"></script>
+</body>
+</html>
