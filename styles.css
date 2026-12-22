@@ -71,6 +71,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .app-shell {
   max-width: 1360px;
   margin: 0 auto;
@@ -113,6 +117,11 @@ body {
   display: grid;
   place-items: center;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.brand-mark svg {
+  width: 22px;
+  height: 22px;
 }
 
 h1 {
@@ -902,7 +911,11 @@ h1 {
 }
 
 @media (max-width: 640px) {
-  .app-shell {
+  [hidden] {
+  display: none !important;
+}
+
+.app-shell {
     padding: 14px 12px 32px;
     gap: 12px;
   }
@@ -910,6 +923,10 @@ h1 {
     width: 36px;
     height: 36px;
     font-size: 17px;
+  }
+  .brand-mark svg {
+    width: 19px;
+    height: 19px;
   }
   h1 {
     font-size: 1.15rem;

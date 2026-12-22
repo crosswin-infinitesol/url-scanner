@@ -14,6 +14,11 @@ const state = {
 };
 
 const els = {
+  brandMark: document.getElementById("brandMark"),
+  brandTitle: document.getElementById("brandTitle"),
+  brandSubtitle: document.getElementById("brandSubtitle"),
+  urlLabelText: document.getElementById("urlLabelText"),
+  urlHintText: document.getElementById("urlHintText"),
   apiForm: document.getElementById("apiForm"),
   apiUrlInput: document.getElementById("apiUrlInput"),
   fetchBtn: document.getElementById("fetchBtn"),
@@ -22,12 +27,22 @@ const els = {
   themeToggle: document.getElementById("themeToggle"),
   themeIcon: document.getElementById("themeIcon"),
   statusBanner: document.getElementById("statusBanner"),
+  statsGrid: document.getElementById("statsGrid"),
+  statTotalLabel: document.getElementById("statTotalLabel"),
+  statOpenLabel: document.getElementById("statOpenLabel"),
+  statTopLabel: document.getElementById("statTopLabel"),
+  statPositiveLabel: document.getElementById("statPositiveLabel"),
+  controlsBar: document.getElementById("controlsBar"),
+  categoryFilter: document.getElementById("categoryFilter"),
+  statusFilter: document.getElementById("statusFilter"),
   tableWrapper: document.getElementById("tableWrapper"),
+  ipoTableHead: document.getElementById("ipoTableHead"),
   ipoTableBody: document.getElementById("ipoTableBody"),
   cardsGrid: document.getElementById("cardsGrid"),
   emptyState: document.getElementById("emptyState"),
   emptyTitle: document.getElementById("emptyTitle"),
   emptySub: document.getElementById("emptySub"),
+  footerText: document.getElementById("footerText"),
   searchInput: document.getElementById("searchInput"),
   sortSelect: document.getElementById("sortSelect"),
   viewTableBtn: document.getElementById("viewTableBtn"),
@@ -40,9 +55,9 @@ const els = {
   statTopName: document.getElementById("statTopName"),
   statPositive: document.getElementById("statPositive"),
   statAvgGmp: document.getElementById("statAvgGmp"),
-  cntCatAll: document.getElementById("cntCatAll"),
-  cntCatIpo: document.getElementById("cntCatIpo"),
-  cntCatSme: document.getElementById("cntCatSme"),
+  cntCatAll: null,
+  cntCatIpo: null,
+  cntCatSme: null,
   detailModal: document.getElementById("detailModal"),
   closeModalBtn: document.getElementById("closeModalBtn"),
   modalBadges: document.getElementById("modalBadges"),
@@ -51,6 +66,129 @@ const els = {
   modalAllotmentLink: document.getElementById("modalAllotmentLink"),
   modalDoneBtn: document.getElementById("modalDoneBtn"),
 };
+
+const SCANNER_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`;
+
+function buildTrackerControls() {
+  els.categoryFilter.textContent = "";
+  const categories = [
+    ["ALL", "All", "cntCatAll"],
+    ["IPO", "Mainline", "cntCatIpo"],
+    ["SME", "SME", "cntCatSme"],
+  ];
+  for (const [val, label, countId] of categories) {
+    const btn = createEl("button", `seg-btn${state.category === val ? " active" : ""}`, `${label} `);
+    btn.type = "button";
+    btn.dataset.category = val;
+    const span = createEl("span", "count", "0");
+    span.id = countId;
+    btn.appendChild(span);
+    els.categoryFilter.appendChild(btn);
+  }
+  els.cntCatAll = document.getElementById("cntCatAll");
+  els.cntCatIpo = document.getElementById("cntCatIpo");
+  els.cntCatSme = document.getElementById("cntCatSme");
+
+  els.statusFilter.textContent = "";
+  const statuses = [
+    ["ALL", "All Status"],
+    ["ACTIVE", "Open"],
+    ["U", "Upcoming"],
+    ["C", "Closed"],
+    ["LISTED", "Listed"],
+  ];
+  for (const [val, label] of statuses) {
+    const btn = createEl("button", `seg-btn${state.status === val ? " active" : ""}`, label);
+    btn.type = "button";
+    btn.dataset.status = val;
+    els.statusFilter.appendChild(btn);
+  }
+
+  els.sortSelect.textContent = "";
+  const sortOptions = [
+    ["default", "Sort: Default Order"],
+    ["gmp_pct_desc", "Sort: Highest GMP %"],
+    ["gmp_rs_desc", "Sort: Highest Est. GMP (₹)"],
+    ["max_gmp_desc", "Sort: Highest Peak GMP (₹)"],
+    ["sub_desc", "Sort: Highest Subscription"],
+    ["open_desc", "Sort: Latest Open Date"],
+  ];
+  for (const [val, label] of sortOptions) {
+    const opt = createEl("option", "", label);
+    opt.value = val;
+    els.sortSelect.appendChild(opt);
+  }
+  els.sortSelect.value = state.sort;
+
+  els.ipoTableHead.textContent = "";
+  const tr = document.createElement("tr");
+  const headers = [
+    ["Company", ""],
+    ["Issue Price", "num"],
+    ["Est. GMP", "num gmp-col-head"],
+    ["Est. Listing", "num"],
+    ["Profit / Lot", "num"],
+    ["Peak GMP", "num"],
+    ["Sub", "num"],
+    ["Size & Lot", "num"],
+    ["Dates (Open – List)", ""],
+    ["Rating", ""],
+    ["", ""],
+  ];
+  for (const [label, cls] of headers) {
+    tr.appendChild(createEl("th", cls, label));
+  }
+  els.ipoTableHead.appendChild(tr);
+}
+
+function setModeUI(isLoaded) {
+  els.statsGrid.hidden = !isLoaded;
+  els.controlsBar.hidden = !isLoaded;
+
+  if (isLoaded) {
+    document.title = "IPO & GMP Tracker — Mainline & SME";
+    els.brandMark.textContent = "₹";
+    els.brandTitle.textContent = "IPO & GMP Tracker";
+    els.brandSubtitle.textContent = "Live Mainline & SME Grey Market Premium Viewer";
+    els.urlLabelText.textContent = "API Endpoint URL";
+    els.urlHintText.textContent = "Enter your IPO API URL to fetch live Mainline & SME GMP data";
+    els.fetchBtn.querySelector(".btn-text").textContent = state.loading ? "Fetching..." : "Fetch IPOs";
+    els.statTotalLabel.textContent = "Total IPOs";
+    els.statOpenLabel.textContent = "Open / Closing Today";
+    els.statTopLabel.textContent = "Top Est. GMP";
+    els.statPositiveLabel.textContent = "Positive GMP Count";
+    els.searchInput.placeholder = "Search company name...";
+    els.searchInput.setAttribute("aria-label", "Search company name");
+    els.modalAllotmentLink.textContent = "Check Allotment ↗";
+    els.footerText.textContent =
+      "Data fetched directly in-browser from the URL you provide. Est. GMP (₹) is derived from Issue Price × GMP %; Peak GMP reflects the API's recorded high. For informational tracking only — verify details before investing.";
+    if (!els.categoryFilter.children.length) {
+      buildTrackerControls();
+    }
+  } else {
+    document.title = "URL Scanner";
+    els.brandMark.innerHTML = SCANNER_ICON_SVG;
+    els.brandTitle.textContent = "URL Scanner";
+    els.brandSubtitle.textContent = "Inspect and preview live endpoint responses";
+    els.urlLabelText.textContent = "Target URL";
+    els.urlHintText.textContent = "Enter a valid URL to scan and inspect its live response";
+    els.fetchBtn.querySelector(".btn-text").textContent = state.loading ? "Scanning..." : "Scan URL";
+    els.searchInput.placeholder = "Search...";
+    els.searchInput.setAttribute("aria-label", "Search");
+    els.modalAllotmentLink.textContent = "Open Link ↗";
+    els.footerText.textContent =
+      "Enter a valid URL above to scan and inspect responses directly in your browser.";
+    els.categoryFilter.textContent = "";
+    els.statusFilter.textContent = "";
+    els.sortSelect.textContent = "";
+    els.ipoTableHead.textContent = "";
+    els.ipoTableBody.textContent = "";
+    els.cardsGrid.textContent = "";
+    els.cntCatAll = null;
+    els.cntCatIpo = null;
+    els.cntCatSme = null;
+  }
+}
 
 const domParser = new DOMParser();
 
@@ -292,15 +430,16 @@ function getFilteredItems() {
 }
 
 function updateStats() {
+  if (!state.hasLoadedOnce) return;
   const all = state.items;
   const mainlineCount = all.filter((i) => i.category === "IPO").length;
   const smeCount = all.filter((i) => i.category === "SME").length;
   const openCount = all.filter((i) => i.statusInfo.group === "ACTIVE").length;
   const upcomingCount = all.filter((i) => i.statusInfo.group === "U").length;
 
-  els.cntCatAll.textContent = all.length;
-  els.cntCatIpo.textContent = mainlineCount;
-  els.cntCatSme.textContent = smeCount;
+  if (els.cntCatAll) els.cntCatAll.textContent = all.length;
+  if (els.cntCatIpo) els.cntCatIpo.textContent = mainlineCount;
+  if (els.cntCatSme) els.cntCatSme.textContent = smeCount;
 
   els.statTotal.textContent = all.length || "0";
   els.statSplit.textContent = `Mainline: ${mainlineCount} • SME: ${smeCount}`;
@@ -507,9 +646,9 @@ function render() {
 
   if (isEmpty) {
     if (!state.hasLoadedOnce) {
-      els.emptyTitle.textContent = "Enter an API URL to get started";
+      els.emptyTitle.textContent = "Enter a URL to scan";
       els.emptySub.textContent =
-        "Paste your IPO API endpoint above and click Fetch IPOs to view Mainline & SME details and GMP.";
+        "Paste a valid link above and click Scan URL to inspect the endpoint response.";
     } else {
       els.emptyTitle.textContent = "No IPOs match your current filters";
       els.emptySub.textContent = "Try switching category/status filters or clearing your search query.";
@@ -615,13 +754,15 @@ function setLoading(isLoading) {
   state.loading = isLoading;
   els.fetchBtn.disabled = isLoading;
   els.fetchBtn.classList.toggle("loading", isLoading);
-  els.fetchBtn.querySelector(".btn-text").textContent = isLoading ? "Fetching..." : "Fetch IPOs";
+  const idleLabel = state.hasLoadedOnce ? "Fetch IPOs" : "Scan URL";
+  const busyLabel = state.hasLoadedOnce ? "Fetching..." : "Scanning...";
+  els.fetchBtn.querySelector(".btn-text").textContent = isLoading ? busyLabel : idleLabel;
 }
 
 async function fetchIpoData(url) {
   const trimmed = (url || "").trim();
   if (!trimmed) {
-    showBanner("error", "Please enter a valid API URL.");
+    showBanner("error", "Please enter a valid URL.");
     return;
   }
 
@@ -629,7 +770,6 @@ async function fetchIpoData(url) {
   showBanner(null, "");
 
   try {
-    localStorage.setItem(STORAGE_URL_KEY, trimmed);
     const res = await fetch(trimmed, { cache: "no-store" });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} (${res.statusText || "Request failed"})`);
@@ -642,15 +782,27 @@ async function fetchIpoData(url) {
       ? payload.reportTableData
       : null;
 
-    if (!rawRows) {
-      throw new Error("Unexpected JSON structure: expected 'reportTableData' array.");
+    if (!rawRows || !rawRows.length) {
+      throw new Error("Unsupported or empty response structure.");
     }
 
+    const looksValid = rawRows.some(
+      (row) =>
+        row &&
+        typeof row === "object" &&
+        ("Name" in row || "~ipo_name" in row || "~gmp_percent_calc" in row || "Price (₹)" in row)
+    );
+    if (!looksValid) {
+      throw new Error("Unsupported response structure.");
+    }
+
+    localStorage.setItem(STORAGE_URL_KEY, trimmed);
     state.items = rawRows.map((row, idx) => normalizeRow(row, idx));
     state.hasLoadedOnce = true;
+    setModeUI(true);
 
     if (payload.currentTime) {
-      els.apiTimestamp.textContent = `API Sync: ${payload.currentTime}`;
+      els.apiTimestamp.textContent = `Synced: ${payload.currentTime}`;
       els.apiTimestamp.hidden = false;
     } else {
       els.apiTimestamp.textContent = `Synced: ${new Date().toLocaleTimeString()}`;
@@ -660,10 +812,10 @@ async function fetchIpoData(url) {
     updateStats();
     render();
   } catch (err) {
-    console.error("API Fetch Error:", err);
+    console.error("URL Scan Error:", err);
     showBanner(
       "error",
-      `Could not load data from the URL (${err.message}). Make sure the URL is reachable and allows CORS from your browser.`
+      `Could not scan the URL (${err.message}). Make sure the link is valid, reachable, and allows CORS from your browser.`
     );
   } finally {
     setLoading(false);
@@ -681,10 +833,15 @@ function clearAll() {
   els.apiUrlInput.value = "";
   state.items = [];
   state.hasLoadedOnce = false;
+  state.category = "ALL";
+  state.status = "ALL";
+  state.search = "";
+  state.sort = "default";
+  els.searchInput.value = "";
   els.apiTimestamp.hidden = true;
   els.apiTimestamp.textContent = "";
   showBanner(null, "");
-  updateStats();
+  setModeUI(false);
   render();
   els.apiUrlInput.focus();
 }
@@ -708,22 +865,22 @@ function init() {
     applyTheme(current === "dark" ? "light" : "dark");
   });
 
-  document.querySelectorAll("[data-category]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-category]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.category = btn.dataset.category;
-      render();
-    });
+  els.categoryFilter.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-category]");
+    if (!btn) return;
+    els.categoryFilter.querySelectorAll("[data-category]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.category = btn.dataset.category;
+    render();
   });
 
-  document.querySelectorAll("[data-status]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-status]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.status = btn.dataset.status;
-      render();
-    });
+  els.statusFilter.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-status]");
+    if (!btn) return;
+    els.statusFilter.querySelectorAll("[data-status]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.status = btn.dataset.status;
+    render();
   });
 
   els.searchInput.addEventListener("input", (e) => {
@@ -757,7 +914,7 @@ function init() {
     if (e.key === "Escape" && !els.detailModal.hidden) closeModal();
   });
 
-  updateStats();
+  setModeUI(false);
   render();
   if (savedUrl) {
     fetchIpoData(savedUrl);

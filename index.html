@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IPO &amp; GMP Tracker — Mainline &amp; SME</title>
+  <title>URL Scanner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -13,10 +13,15 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">₹</div>
+        <div id="brandMark" class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </div>
         <div>
-          <h1>IPO &amp; GMP Tracker</h1>
-          <p class="subtitle">Live Mainline &amp; SME Grey Market Premium Viewer</p>
+          <h1 id="brandTitle">URL Scanner</h1>
+          <p id="brandSubtitle" class="subtitle">Inspect and preview live endpoint responses</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -27,11 +32,11 @@
       </div>
     </header>
 
-    <section class="url-panel card" aria-label="API URL Input">
+    <section class="url-panel card" aria-label="URL Input">
       <form id="apiForm" class="url-form">
         <label for="apiUrlInput" class="url-label">
-          <span>API Endpoint URL</span>
-          <span class="url-hint">Enter your IPO API URL to fetch live Mainline &amp; SME GMP data</span>
+          <span id="urlLabelText">Target URL</span>
+          <span id="urlHintText" class="url-hint">Enter a valid URL to scan and inspect its live response</span>
         </label>
         <div class="url-input-row">
           <input
@@ -45,67 +50,49 @@
           />
           <button id="fetchBtn" type="submit" class="btn btn-primary">
             <span class="btn-spinner" aria-hidden="true"></span>
-            <span class="btn-text">Fetch IPOs</span>
+            <span class="btn-text">Scan URL</span>
           </button>
           <button id="clearUrlBtn" type="button" class="btn btn-secondary" title="Clear URL and results">Clear</button>
         </div>
       </form>
     </section>
 
-    <section id="statsGrid" class="stats-grid" aria-label="Summary Metrics">
+    <section id="statsGrid" class="stats-grid" aria-label="Summary Metrics" hidden>
       <div class="stat-card card">
-        <span class="stat-label">Total IPOs</span>
+        <span id="statTotalLabel" class="stat-label">Total</span>
         <strong id="statTotal" class="stat-value">—</strong>
-        <span id="statSplit" class="stat-sub">Mainline &amp; SME</span>
+        <span id="statSplit" class="stat-sub">—</span>
       </div>
       <div class="stat-card card">
-        <span class="stat-label">Open / Closing Today</span>
+        <span id="statOpenLabel" class="stat-label">Active</span>
         <strong id="statOpen" class="stat-value accent-emerald">—</strong>
-        <span id="statUpcoming" class="stat-sub">Upcoming: —</span>
+        <span id="statUpcoming" class="stat-sub">—</span>
       </div>
       <div class="stat-card card">
-        <span class="stat-label">Top Est. GMP</span>
+        <span id="statTopLabel" class="stat-label">Top Metric</span>
         <strong id="statTopGmp" class="stat-value accent-emerald">—</strong>
         <span id="statTopName" class="stat-sub truncate">—</span>
       </div>
       <div class="stat-card card">
-        <span class="stat-label">Positive GMP Count</span>
+        <span id="statPositiveLabel" class="stat-label">Positive Count</span>
         <strong id="statPositive" class="stat-value">—</strong>
-        <span id="statAvgGmp" class="stat-sub">Avg GMP: —</span>
+        <span id="statAvgGmp" class="stat-sub">—</span>
       </div>
     </section>
 
-    <section class="controls-bar card" aria-label="Filters and Sorting">
+    <section id="controlsBar" class="controls-bar card" aria-label="Filters and Sorting" hidden>
       <div class="filter-group">
-        <div class="segmented" role="tablist" aria-label="Category filter">
-          <button type="button" class="seg-btn active" data-category="ALL">All <span class="count" id="cntCatAll">0</span></button>
-          <button type="button" class="seg-btn" data-category="IPO">Mainline <span class="count" id="cntCatIpo">0</span></button>
-          <button type="button" class="seg-btn" data-category="SME">SME <span class="count" id="cntCatSme">0</span></button>
-        </div>
-
-        <div class="segmented" role="tablist" aria-label="Status filter">
-          <button type="button" class="seg-btn active" data-status="ALL">All Status</button>
-          <button type="button" class="seg-btn" data-status="ACTIVE">Open</button>
-          <button type="button" class="seg-btn" data-status="U">Upcoming</button>
-          <button type="button" class="seg-btn" data-status="C">Closed</button>
-          <button type="button" class="seg-btn" data-status="LISTED">Listed</button>
-        </div>
+        <div id="categoryFilter" class="segmented" role="tablist" aria-label="Category filter"></div>
+        <div id="statusFilter" class="segmented" role="tablist" aria-label="Status filter"></div>
       </div>
 
       <div class="search-sort-group">
         <div class="search-wrap">
           <span class="search-icon" aria-hidden="true">⌕</span>
-          <input id="searchInput" type="search" class="search-input" placeholder="Search company name..." aria-label="Search company name" />
+          <input id="searchInput" type="search" class="search-input" placeholder="Search..." aria-label="Search" />
         </div>
 
-        <select id="sortSelect" class="sort-select" aria-label="Sort IPOs">
-          <option value="default">Sort: Default Order</option>
-          <option value="gmp_pct_desc">Sort: Highest GMP %</option>
-          <option value="gmp_rs_desc">Sort: Highest Est. GMP (₹)</option>
-          <option value="max_gmp_desc">Sort: Highest Peak GMP (₹)</option>
-          <option value="sub_desc">Sort: Highest Subscription</option>
-          <option value="open_desc">Sort: Latest Open Date</option>
-        </select>
+        <select id="sortSelect" class="sort-select" aria-label="Sort items"></select>
 
         <div class="view-toggle" role="group" aria-label="Display layout">
           <button type="button" id="viewTableBtn" class="icon-btn active" title="Table view" aria-label="Table view">☰</button>
@@ -117,39 +104,24 @@
     <div id="statusBanner" class="status-banner" hidden></div>
 
     <main id="contentArea" class="content-area">
-      <div id="tableWrapper" class="table-wrapper card">
+      <div id="tableWrapper" class="table-wrapper card" hidden>
         <table class="ipo-table">
-          <thead>
-            <tr>
-              <th>Company</th>
-              <th class="num">Issue Price</th>
-              <th class="num gmp-col-head">Est. GMP</th>
-              <th class="num">Est. Listing</th>
-              <th class="num">Profit / Lot</th>
-              <th class="num">Peak GMP</th>
-              <th class="num">Sub</th>
-              <th class="num">Size &amp; Lot</th>
-              <th>Dates (Open – List)</th>
-              <th>Rating</th>
-              <th></th>
-            </tr>
-          </thead>
+          <thead id="ipoTableHead"></thead>
           <tbody id="ipoTableBody"></tbody>
         </table>
       </div>
 
       <div id="cardsGrid" class="cards-grid" hidden></div>
 
-      <div id="emptyState" class="empty-state card" hidden>
-        <p id="emptyTitle" class="empty-title">Enter an API URL to get started</p>
-        <p id="emptySub" class="empty-sub">Paste your IPO API endpoint above and click Fetch IPOs to view Mainline &amp; SME details and GMP.</p>
+      <div id="emptyState" class="empty-state card">
+        <p id="emptyTitle" class="empty-title">Enter a URL to scan</p>
+        <p id="emptySub" class="empty-sub">Paste a valid link above and click Scan URL to inspect the endpoint response.</p>
       </div>
     </main>
 
     <footer class="footer">
-      <p>
-        Data fetched directly in-browser from the URL you provide. Est. GMP (₹) is derived from Issue Price × GMP %; Peak GMP reflects the API's recorded high.
-        For informational tracking only — verify details before investing.
+      <p id="footerText">
+        Enter a valid URL above to scan and inspect responses directly in your browser.
       </p>
     </footer>
   </div>
@@ -160,13 +132,13 @@
       <div class="modal-header">
         <div>
           <div id="modalBadges" class="badge-row"></div>
-          <h2 id="modalCompanyName">Company Name</h2>
+          <h2 id="modalCompanyName">Details</h2>
         </div>
         <button id="closeModalBtn" class="icon-btn close-btn" type="button" aria-label="Close details">✕</button>
       </div>
       <div id="modalBody" class="modal-body"></div>
       <div class="modal-footer">
-        <a id="modalAllotmentLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" hidden>Check Allotment ↗</a>
+        <a id="modalAllotmentLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Link ↗</a>
         <button id="modalDoneBtn" type="button" class="btn btn-secondary">Close</button>
       </div>
     </div>
